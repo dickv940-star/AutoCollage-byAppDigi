@@ -3,8 +3,6 @@
    PRINT LAYOUT + PHOTO NUMBER PAIRING
 ========================================================= */
 
-const MAX_IDS = 10;
-const MAX_FILES = 20;
 
 const state = {
     files: [],
@@ -212,7 +210,7 @@ function loadImage(file) {
 ========================================================= */
 
 async function processFiles(fileArray) {
-    const files = Array.from(fileArray).slice(0, MAX_FILES);
+    const files = Array.from(fileArray);
 
     state.files = [];
     state.groups.clear();
@@ -1158,12 +1156,6 @@ function generateCollage() {
     try {
         if (!state.files.length) {
             alert("Canvas dan frame sudah bisa dibuat tanpa foto. Upload foto terlebih dahulu untuk menjalankan Auto Collage.");
-            return;
-        }
-
-        const numberedGroupCount = [...state.groups.values()].filter(group => !group.autoAssigned).length;
-        if (numberedGroupCount > MAX_IDS) {
-            alert(`Maksimal ${MAX_IDS} nomor foto berbeda untuk mode pencocokan nama.`);
             return;
         }
 
@@ -2483,7 +2475,7 @@ function updateInfo() {
 
     if (photoCounter) {
         photoCounter.textContent =
-            `${state.files.length} / ${MAX_FILES}`;
+            String(state.files.length);
     }
 
     if (placedCount) {
