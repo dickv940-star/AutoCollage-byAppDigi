@@ -238,7 +238,8 @@ async function processFiles(fileArray) {
             ...parsed,
             image: null,
             naturalWidth: 0,
-            naturalHeight: 0
+            naturalHeight: 0,
+            physicalSize: null
         };
 
         try {
@@ -246,6 +247,9 @@ async function processFiles(fileArray) {
             item.image = img;
             item.naturalWidth = img.naturalWidth;
             item.naturalHeight = img.naturalHeight;
+            file._naturalWidth = img.naturalWidth;
+            file._naturalHeight = img.naturalHeight;
+            item.physicalSize = await readPhysicalSizeCm(file);
         } catch {
             item.error = true;
         }
@@ -285,11 +289,21 @@ function assignAutomaticPhotoSizes() {
         else if (selectedMode === "2x3") { width = 2; height = 3; sizeKey = "2x3"; sizeLabel = "2 × 3 cm"; }
         else if (selectedMode === "3x4") { width = 3; height = 4; sizeKey = "3x4"; sizeLabel = "3 × 4 cm"; }
         else {
-            width = portrait ? shortEdgeCm * naturalW / naturalH : shortEdgeCm;
-            height = portrait ? shortEdgeCm : shortEdgeCm * naturalH / naturalW;
+            // Prefer the actual print dimensions embedded by the source app/device.
+            // If metadata is absent, preserve aspect ratio for layout only; the source
+            // File object and its bytes remain untouched.
+            if (item.physicalSize) {
+                width = item.physicalSize.widthCm;
+                height = item.physicalSize.heightCm;
+            } else {
+                width = portrait ? shortEdgeCm * naturalW / naturalH : shortEdgeCm;
+                height = portrait ? shortEdgeCm : shortEdgeCm * naturalH / naturalW;
+            }
             width = Math.max(.1, width); height = Math.max(.1, height);
             sizeKey = "custom-" + (index + 1);
-            sizeLabel = "Custom · " + width.toFixed(2) + " × " + height.toFixed(2) + " cm";
+            sizeLabel = item.physicalSize
+                ? "Asli · " + width.toFixed(2) + " × " + height.toFixed(2) + " cm"
+                : "Custom · rasio asli · ukuran fisik tidak tersedia";
         }
         item.id = "auto-" + (index + 1);
         item.displayId = item.name.replace(/\.[^/.]+$/, "") || ("Foto " + (index + 1));
