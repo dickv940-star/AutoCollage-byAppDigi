@@ -1687,6 +1687,13 @@ document.querySelector("#rotatePhotoRightBtn")?.addEventListener("click", () => 
 const cropOrientationBtn=document.querySelector("#cropOrientationBtn");
 let cropHasSelection=false;
 
+// Display physical dimensions in cm without forced trailing zeroes.
+// Keep full-precision values in calculations; this helper is for input presentation only.
+function formatCropCm(value){
+    const rounded=Math.round((Number(value)||0)*100)/100;
+    return String(rounded);
+}
+
 function cropImageFor(item){
     return item?.image || item?.source?.image || null;
 }
@@ -1886,8 +1893,8 @@ function openCrop(item){
         if(h>sh*.62){h=sh*.62;w=h*ratio;}
         state.crop.selectionStage={x:(sw-w)/2,y:(sh-h)/2,width:w,height:h};
         cropRatioLabel.textContent="Rasio: "+(ratio>=1?"Landscape":"Portrait");
-        if(frameWidthInput) frameWidthInput.value=width;
-        if(frameHeightInput) frameHeightInput.value=height;
+        if(frameWidthInput) frameWidthInput.value=formatCropCm(width);
+        if(frameHeightInput) frameHeightInput.value=formatCropCm(height);
         if(frameXInput) frameXInput.value=n(item.x,1);
         if(frameYInput) frameYInput.value=n(item.y,1);
 
@@ -2078,8 +2085,8 @@ function cropMoveResize(e){
     const scaleW=Math.max(.1,w/startW);
     const nextW=currentW*scaleW;
     const nextH=currentH*scaleW;
-    if(frameWidthInput) frameWidthInput.value=nextW.toFixed(2);
-    if(frameHeightInput) frameHeightInput.value=nextH.toFixed(2);
+    if(frameWidthInput) frameWidthInput.value=formatCropCm(nextW);
+    if(frameHeightInput) frameHeightInput.value=formatCropCm(nextH);
 
     cropClampFrame();
     cropClampImage();
@@ -2103,8 +2110,8 @@ function cropToggleOrientation(){
     if(frameWidthInput && frameHeightInput){
         const w=n(frameWidthInput.value,2);
         const h=n(frameHeightInput.value,3);
-        frameWidthInput.value=h.toFixed(2);
-        frameHeightInput.value=w.toFixed(2);
+        frameWidthInput.value=formatCropCm(h);
+        frameHeightInput.value=formatCropCm(w);
     }
 
     const r=state.crop.selectionStage;
@@ -2173,8 +2180,8 @@ function saveCrop(){
             return;
         }
 
-        if(canvasWidth) canvasWidth.value=widthCm.toFixed(2);
-        if(canvasHeight) canvasHeight.value=heightCm.toFixed(2);
+        if(canvasWidth) canvasWidth.value=formatCropCm(widthCm);
+        if(canvasHeight) canvasHeight.value=formatCropCm(heightCm);
 
         const croppedBase=document.createElement("canvas");
         croppedBase.width=widthPx;
@@ -2405,8 +2412,8 @@ function openCanvasCrop(){
                     cropSourceRectFromSelection();
                     const sr=state.crop.sourceRect;
                     if(sr){
-                        if(frameWidthInput) frameWidthInput.value=(state.canvas.widthCm*sr.width).toFixed(2);
-                        if(frameHeightInput) frameHeightInput.value=(state.canvas.heightCm*sr.height).toFixed(2);
+                        if(frameWidthInput) frameWidthInput.value=formatCropCm(state.canvas.widthCm*sr.width);
+                        if(frameHeightInput) frameHeightInput.value=formatCropCm(state.canvas.heightCm*sr.height);
                         state.crop.aspect=Math.max(.05,n(frameWidthInput?.value,1)/Math.max(.1,n(frameHeightInput?.value,1)));
                         cropRatioLabel.textContent="Rasio: "+(state.crop.aspect>=1?"Landscape":"Portrait");
                     }
