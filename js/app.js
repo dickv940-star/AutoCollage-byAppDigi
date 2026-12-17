@@ -360,7 +360,10 @@ function assignAutomaticPhotoSizes() {
     }).filter(Boolean);
     const selectedMode = uploadSizeMode?.value || "custom";
     const shortEdgeCm = 3;
+    const customWidth = Math.max(0, n(document.querySelector("#customWidthCm")?.value, 0));
+    const customHeight = Math.max(0, n(document.querySelector("#customHeightCm")?.value, 0));
     automatic.forEach((item, index) => {
+        item.sizeNeedsInput = false;
         const slot = slots.length ? slots[index % slots.length] : null;
         const naturalW = Math.max(1, n(item.naturalWidth, 1));
         const naturalH = Math.max(1, n(item.naturalHeight, 1));
@@ -376,15 +379,24 @@ function assignAutomaticPhotoSizes() {
             if (item.physicalSize) {
                 width = item.physicalSize.widthCm;
                 height = item.physicalSize.heightCm;
+            } else if (customWidth > 0 && customHeight > 0) {
+                width = customWidth;
+                height = customHeight;
             } else {
+                // A pixel ratio cannot reveal centimetres. Keep a temporary
+                // preview size, but block final export until the user supplies
+                // the physical size rather than silently assuming 2x3/3x4.
                 width = portrait ? shortEdgeCm * naturalW / naturalH : shortEdgeCm;
                 height = portrait ? shortEdgeCm : shortEdgeCm * naturalH / naturalW;
+                item.sizeNeedsInput = true;
             }
             width = Math.max(.1, width); height = Math.max(.1, height);
             sizeKey = "custom-" + (index + 1);
             sizeLabel = item.physicalSize
                 ? "Asli · " + width.toFixed(2) + " × " + height.toFixed(2) + " cm"
-                : "Custom · rasio asli · ukuran fisik tidak tersedia";
+                : item.sizeNeedsInput
+                    ? "Ukuran fisik belum diketahui · perlu diisi"
+                    : "Custom · " + width.toFixed(2) + " × " + height.toFixed(2) + " cm";
         }
         item.id = "auto-" + (index + 1);
         item.displayId = item.name.replace(/\.[^/.]+$/, "") || ("Foto " + (index + 1));
@@ -649,6 +661,19 @@ function renderSizeControls() {
 
     sizeList.innerHTML = html;
 }
+
+const customWidthInput = document.querySelector("#customWidthCm");
+const customHeightInput = document.querySelector("#customHeightCm");
+[customWidthInput, customHeightInput].forEach(input => {
+    if (input) input.addEventListener("change", () => {
+        assignAutomaticPhotoSizes();
+        buildGroups();
+        populateSavedTemplateFrames();
+        renderPairs();
+        renderSizeControls();
+        updateInfo();
+    });
+});
 
 if (uploadSizeMode) {
     uploadSizeMode.addEventListener("change", () => {
@@ -1251,6 +1276,12 @@ function generateCollage() {
     try {
         if (!state.files.length) {
             alert("Canvas dan frame sudah bisa dibuat tanpa foto. Upload foto terlebih dahulu untuk menjalankan Auto Collage.");
+            return;
+        }
+
+        const unknownSizes = state.files.filter(item => item.valid && item.sizeNeedsInput);
+        if (unknownSizes.length) {
+            alert("Ukuran fisik foto tidak ditemukan di metadata. Isi Lebar dan Tinggi Custom (cm) terlebih dahulu agar aplikasi tidak menebak atau mengubah ukuran cetak.");
             return;
         }
 
