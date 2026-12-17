@@ -868,17 +868,21 @@ function drawPhoto(ctx,item,x,y,w,h){
     if(!rotation){ drawPhotoRaw(ctx,item,x,y,w,h); return; }
 
     ctx.save();
-    // Frame clip, position and physical dimensions remain unchanged.
+    // The frame has already changed orientation with the photo.
+    // For quarter turns, draw in the inverse dimensions before rotation so
+    // the rotated image exactly fills the newly oriented frame.
     ctx.beginPath();
     ctx.rect(x,y,w,h);
     ctx.clip();
-
-    // Rotate the existing image footprint around the frame center.
-    // Keep the original draw width/height: swapping them here rescales the
-    // photo on quarter-turn rotations, even though the print frame is fixed.
     ctx.translate(x+w/2,y+h/2);
     ctx.rotate(rotation*Math.PI/180);
-    drawPhotoRaw(ctx,item,-w/2,-h/2,w,h);
+    const quarterTurn=rotation===90||rotation===270;
+    drawPhotoRaw(ctx,item,
+        quarterTurn ? -h/2 : -w/2,
+        quarterTurn ? -w/2 : -h/2,
+        quarterTurn ? h : w,
+        quarterTurn ? w : h
+    );
     ctx.restore();
 }
 
@@ -1460,13 +1464,42 @@ if (previewCanvas) {
 function rotateSelectedPhoto(degrees) {
     const target = state.selectedPlacement;
     if (!target) { alert("Klik foto pada canvas terlebih dahulu untuk memilihnya."); return; }
-    target.rotation = ((n(target.rotation, 0) + degrees) % 360 + 360) % 360;
-    const linked = [...state.frames, ...state.placements].find(item =>
-        item !== target && (item._frameId && item._frameId === target._frameId ||
-        item.source && item.source === target.source)
+
+    const previous=((n(target.rotation,0)%360)+360)%360;
+    const next=((previous+degrees)%360+360)%360;
+    const wasQuarterTurn=previous===90||previous===270;
+    const isQuarterTurn=next===90||next===270;
+
+    // Portrait <-> landscape: rotate the frame outline together with the photo.
+    // Keep the frame center fixed so it does not jump across the canvas.
+    if(wasQuarterTurn!==isQuarterTurn){
+        const width=n(target.width),height=n(target.height);
+        const centerX=n(target.x)+width/2;
+        const centerY=n(target.y)+height/2;
+        target.width=height;
+        target.height=width;
+        target.x=centerX-target.width/2;
+        target.y=centerY-target.height/2;
+    }
+    target.rotation=next;
+
+    // Keep the source frame and generated placement in sync.
+    const linkedItems=[...state.frames,...state.placements].filter(item=>
+        item!==target && (
+            (item._frameId && item._frameId===target._frameId) ||
+            (item.source && item.source===target.source)
+        )
     );
-    if (linked) linked.rotation = target.rotation;
+    for(const linked of linkedItems){
+        linked.rotation=next;
+        linked.width=target.width;
+        linked.height=target.height;
+        linked.x=target.x;
+        linked.y=target.y;
+    }
+
     renderCollage();
+    updateInfo();
 }
 document.querySelector("#rotatePhotoLeftBtn")?.addEventListener("click", () => rotateSelectedPhoto(-90));
 document.querySelector("#rotatePhotoRightBtn")?.addEventListener("click", () => rotateSelectedPhoto(90));
