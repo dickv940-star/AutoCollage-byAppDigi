@@ -209,7 +209,7 @@
 
                 <div>
                     <h2>Foto</h2>
-                    <p>Maksimal 10 foto berbeda</p>
+                    <p>File sumber tetap asli, tidak diubah</p>
                 </div>
 
                 <span
@@ -392,8 +392,9 @@
         <option value="2x3">2 × 3 cm</option>
         <option value="3x4">3 × 4 cm</option>
     </select>
-    <small>Custom mempertahankan proporsi asli. Sisi pendek dimulai dari 3 cm; sisi panjang menyesuaikan rasio foto.</small>
+    <small>Custom membaca ukuran cetak dari metadata foto jika tersedia. Jika metadata tidak ada, rasio asli dipertahankan untuk penataan; ukuran fisik perlu ditentukan terpisah. File sumber tidak diubah.</small>
 </label>
+<p class="source-integrity-note" role="note">Foto asli tidak ditimpa atau dikompres saat diunggah. Export PNG bersifat lossless; Export JPG tetap menggunakan kompresi JPEG meskipun kualitas disetel 100%.</p>
 <div id="sizeControls">
 
                 <div class="empty-state small">
@@ -677,7 +678,7 @@
      JAVASCRIPT
 ========================================================= -->
 
-<script src="js/app.js?v=20261217-unlimited-upload-v1" defer></script>
+<script src="js/app.js?v=20261217-source-integrity-v1" defer></script>
 <script src="js/batch.js?v=20261123-template-orientation-v1" defer></script>
 <script src="js/install.js?v=20261013-pwa-v1" defer></script>
 
