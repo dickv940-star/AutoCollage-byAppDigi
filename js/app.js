@@ -300,13 +300,8 @@ async function processFiles(fileArray) {
     state.generated = false;
     state.selectedPlacement = null;
 
-    // Contoh tersimpan menentukan ukuran kertas dan DPI saat upload.
-    if (state.template) {
-        if (canvasWidth) canvasWidth.value = String(n(state.template.widthCm, n(canvasWidth.value, 30)));
-        if (canvasHeight) canvasHeight.value = String(n(state.template.heightCm, n(canvasHeight.value, 40)));
-        if (dpiInput) dpiInput.value = String(n(state.template.dpi, n(dpiInput.value, 300)));
-    }
-    syncCanvasToInputs();
+    // Apply the complete saved example before assigning uploaded photos to slots.
+    applyTemplateSettings();
 
     // Frame/layout tetap dipertahankan saat foto baru di-upload.
     // Jika contoh tersimpan tersedia, foto langsung mengisi slot sesuai urutan contoh.
@@ -343,6 +338,7 @@ async function processFiles(fileArray) {
     populateSavedTemplateFrames();
     renderPairs();
     renderSizeControls();
+    applyTemplateQuantities();
     updateInfo();
 }
 
@@ -1136,6 +1132,30 @@ function loadTemplate() {
     }
 }
 
+// A saved example is the source of truth for all layout settings.
+// Apply it before building the print queue so the preview and final output agree.
+function applyTemplateSettings() {
+    const t = state.template;
+    if (!t) return;
+    if (canvasWidth && Number.isFinite(Number(t.widthCm))) canvasWidth.value = String(t.widthCm);
+    if (canvasHeight && Number.isFinite(Number(t.heightCm))) canvasHeight.value = String(t.heightCm);
+    if (dpiInput && Number.isFinite(Number(t.dpi))) dpiInput.value = String(t.dpi);
+    if (marginInput && Number.isFinite(Number(t.marginCm))) marginInput.value = String(t.marginCm);
+    if (gapInput && Number.isFinite(Number(t.gapCm))) gapInput.value = String(t.gapCm);
+    if (autoSpacing && typeof t.autoSpacing === "boolean") autoSpacing.checked = t.autoSpacing;
+    syncCanvasToInputs();
+}
+
+function applyTemplateQuantities() {
+    const quantities = state.template?.quantities;
+    if (!quantities || typeof quantities !== "object") return;
+    document.querySelectorAll(".size-quantity").forEach(input => {
+        if (Object.prototype.hasOwnProperty.call(quantities, input.dataset.size)) {
+            input.value = String(Math.max(0, Math.floor(n(quantities[input.dataset.size], 0))));
+        }
+    });
+}
+
 function saveTemplate() {
     if (!state.canvas) { alert("Buat atau crop canvas terlebih dahulu."); return; }
     const sourceFrames = state.generated && state.placements.length ? state.placements : state.frames;
@@ -1147,7 +1167,10 @@ function saveTemplate() {
     }
     const enteredQuantities = Object.fromEntries(getQuantities());
     const template = {
-        version: 4, widthCm: state.canvas.widthCm, heightCm: state.canvas.heightCm, dpi: state.canvas.dpi,
+        version: 5, widthCm: state.canvas.widthCm, heightCm: state.canvas.heightCm, dpi: state.canvas.dpi,
+        marginCm: Math.max(0, n(marginInput?.value, .5)),
+        gapCm: Math.max(0, n(gapInput?.value, .3)),
+        autoSpacing: !!autoSpacing?.checked,
         // Save the requested print count separately from the manually saved positions.
         quantities: Object.keys(enteredQuantities).length ? enteredQuantities : frameCounts,
         frames: sourceFrames.map((p, index) => ({
@@ -1257,14 +1280,25 @@ function createTemplatePlacements(queue) {
 }
 
 loadTemplate();
+applyTemplateSettings();
 const batchModeSelect = document.querySelector("#batchModeSelect");
 if (batchModeSelect) {
     batchModeSelect.addEventListener("change", () => {
         loadTemplate();
         state.templateMissing = [];
         state.templateOverflow = [];
+        applyTemplateSettings();
+        if (state.files.length) {
+            assignAutomaticPhotoSizes();
+            buildGroups();
+            populateSavedTemplateFrames();
+            renderPairs();
+            renderSizeControls();
+            applyTemplateQuantities();
+        }
         updateTemplateButton();
         renderTemplatePreview();
+        updateInfo();
     });
 }
 
@@ -1296,7 +1330,9 @@ function generateCollage() {
             )) return;
         }
 
-        syncCanvasToInputs();
+        applyTemplateSettings();
+        renderSizeControls();
+        applyTemplateQuantities();
 
         const queue = createPrintQueue();
         if (!queue.length) {
