@@ -1481,6 +1481,54 @@ if (previewCanvas) {
     previewCanvas.addEventListener("lostpointercapture", endWorkspaceDrag);
 }
 
+function deleteSelectedPhoto() {
+    const target = state.selectedPlacement;
+    if (!target) return false;
+
+    const frameId = target._frameId || null;
+    const source = target.source || null;
+
+    // Remove only this placement and its linked saved frame. Prefer the
+    // stable frame ID so another placement using the same source is untouched.
+    const matchesTarget = item => {
+        if (item === target) return true;
+        if (frameId && item._frameId) return item._frameId === frameId;
+        return false;
+    };
+
+    state.placements = state.placements.filter(item => !matchesTarget(item));
+    state.frames = state.frames.filter(item => {
+        if (matchesTarget(item)) return false;
+        // Older/manual frames may not have a frame ID; link them by source.
+        if (!frameId && source && item.source === source) return false;
+        return true;
+    });
+
+    state.selectedPlacement = null;
+    state.drag.active = false;
+    state.drag.placement = null;
+    if (previewCanvas) previewCanvas.style.cursor = "grab";
+
+    renderCollage();
+    updateInfo();
+    return true;
+}
+
+// Delete removes the selected canvas photo, but never steals the key while
+// the user is typing in a form field or editing text.
+document.addEventListener("keydown", e => {
+    if (e.key !== "Delete" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (cropModal && !cropModal.classList.contains("hidden")) return;
+
+    const active = document.activeElement;
+    const tag = active?.tagName?.toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || active?.isContentEditable) return;
+    if (!state.selectedPlacement) return;
+
+    e.preventDefault();
+    deleteSelectedPhoto();
+});
+
 function rotateSelectedPhoto(degrees) {
     const target = state.selectedPlacement;
     if (!target) { alert("Klik foto pada canvas terlebih dahulu untuk memilihnya."); return; }
