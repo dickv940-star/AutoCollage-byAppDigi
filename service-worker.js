@@ -1,10 +1,10 @@
-const CACHE_NAME = "autocollage-appdigi-v12";
+const CACHE_NAME = "autocollage-appdigi-v13";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./css/style.css?v=20261012-canvas-single-v6",
   "./css/batch.css?v=20261013-batch-v1",
-  "./js/app.js?v=20261217-source-integrity-v5",
+  "./js/app.js?v=20261217-crop-cm-v6",
   "./js/batch.js?v=20261013-batch-v7",
   "./js/install.js?v=20261013-pwa-v1",
   "./logo-autocollage-192x192.png",
