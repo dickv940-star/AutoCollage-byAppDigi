@@ -184,7 +184,7 @@ function parseFilename(filename) {
 }
 /* Read physical print dimensions embedded in JPEG/PNG metadata.
    This reads bytes only; it never rewrites or recompresses the uploaded File. */
-async function readPhysicalSizeCm(file) {
+async function readPhysicalSizeCm(file, naturalWidth, naturalHeight) {
     try {
         const buffer = await file.slice(0, Math.min(file.size, 2 * 1024 * 1024)).arrayBuffer();
         const bytes = new Uint8Array(buffer);
@@ -201,7 +201,7 @@ async function readPhysicalSizeCm(file) {
                 if (len > bytes.length || p + 12 + len > bytes.length) break;
                 if (type === "pHYs" && len >= 9 && bytes[p+16] === 1) {
                     const xppm = view.getUint32(p+8, false), yppm = view.getUint32(p+12, false);
-                    const w = file._naturalWidth * 100 / xppm, h = file._naturalHeight * 100 / yppm;
+                    const w = naturalWidth * 100 / xppm, h = naturalHeight * 100 / yppm;
                     if (xppm && yppm && valid(w,h)) return {widthCm:w,heightCm:h,source:"PNG pHYs"};
                     break;
                 }
@@ -253,7 +253,7 @@ async function readPhysicalSizeCm(file) {
                 p += 2+len;
             }
             if(density && density.xPpcm && density.yPpcm){
-                const w=file._naturalWidth/density.xPpcm, h=file._naturalHeight/density.yPpcm;
+                const w=naturalWidth/density.xPpcm, h=naturalHeight/density.yPpcm;
                 if(valid(w,h)) return {widthCm:w,heightCm:h,source:"JPEG density metadata"};
             }
         }
@@ -328,8 +328,8 @@ async function processFiles(fileArray) {
             item.image = img;
             item.naturalWidth = img.naturalWidth;
             item.naturalHeight = img.naturalHeight;
-            file._naturalWidth = img.naturalWidth;
-            file._naturalHeight = img.naturalHeight;
+            naturalWidth = img.naturalWidth;
+            naturalHeight = img.naturalHeight;
             item.physicalSize = await readPhysicalSizeCm(file);
         } catch {
             item.error = true;
