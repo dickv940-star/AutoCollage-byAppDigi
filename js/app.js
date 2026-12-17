@@ -182,6 +182,87 @@ function parseFilename(filename) {
         explicitSize: true
     };
 }
+/* Read physical print dimensions embedded in JPEG/PNG metadata.
+   This reads bytes only; it never rewrites or recompresses the uploaded File. */
+async function readPhysicalSizeCm(file) {
+    try {
+        const buffer = await file.slice(0, Math.min(file.size, 2 * 1024 * 1024)).arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        const view = new DataView(buffer);
+        const inchToCm = 2.54;
+        const valid = (w, h) => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 && w < 100000 && h < 100000;
+
+        // PNG pHYs: pixels per metre.
+        if (bytes.length > 32 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+            let p = 8;
+            while (p + 12 <= bytes.length) {
+                const len = view.getUint32(p, false);
+                const type = String.fromCharCode(bytes[p+4], bytes[p+5], bytes[p+6], bytes[p+7]);
+                if (len > bytes.length || p + 12 + len > bytes.length) break;
+                if (type === "pHYs" && len >= 9 && bytes[p+16] === 1) {
+                    const xppm = view.getUint32(p+8, false), yppm = view.getUint32(p+12, false);
+                    const w = file._naturalWidth * 100 / xppm, h = file._naturalHeight * 100 / yppm;
+                    if (xppm && yppm && valid(w,h)) return {widthCm:w,heightCm:h,source:"PNG pHYs"};
+                    break;
+                }
+                p += 12 + len;
+            }
+        }
+
+        // JPEG JFIF density or EXIF X/YResolution + ResolutionUnit.
+        if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+            let density = null, p = 2;
+            while (p + 4 < bytes.length && bytes[p] === 0xFF) {
+                const marker = bytes[p+1];
+                if (marker === 0xDA || marker === 0xD9) break;
+                const len = view.getUint16(p+2, false), start = p+4;
+                if (len < 2 || p+2+len > bytes.length) break;
+                if (marker === 0xE0 && len >= 16 &&
+                    bytes[start]===0x4A && bytes[start+1]===0x46 && bytes[start+2]===0x49 && bytes[start+3]===0x46) {
+                    const unit = bytes[start+7], xd = view.getUint16(start+8,false), yd = view.getUint16(start+10,false);
+                    if (xd && yd && (unit===1 || unit===2)) density = {
+                        xPpcm: unit===1 ? xd/inchToCm : xd,
+                        yPpcm: unit===1 ? yd/inchToCm : yd
+                    };
+                }
+                if (marker === 0xE1 && len >= 14 &&
+                    bytes[start]===0x45 && bytes[start+1]===0x78 && bytes[start+2]===0x69 && bytes[start+3]===0x66) {
+                    const t = start+6, little = view.getUint16(t,false)===0x4949;
+                    const u16 = q => view.getUint16(q,little), u32 = q => view.getUint32(q,little);
+                    if (u16(t+2)===42) {
+                        const ifd=t+u32(t+4), count=u16(ifd);
+                        let xr=null, yr=null, unit=2;
+                        for(let i=0;i<count;i++){
+                            const q=ifd+2+i*12;
+                            if(q+12>bytes.length) break;
+                            const tag=u16(q), type=u16(q+2), countVal=u32(q+4);
+                            if((tag===0x011A || tag===0x011B) && type===5 && countVal===1){
+                                const v=t+u32(q+8);
+                                if(v+8<=bytes.length){
+                                    const value=u32(v)/Math.max(1,u32(v+4));
+                                    if(tag===0x011A) xr=value; else yr=value;
+                                }
+                            } else if(tag===0x0128 && type===3) unit=u16(q+8);
+                        }
+                        if(xr && yr && (unit===2 || unit===3)) density={
+                            xPpcm:unit===2 ? xr/inchToCm : xr,
+                            yPpcm:unit===2 ? yr/inchToCm : yr
+                        };
+                    }
+                }
+                p += 2+len;
+            }
+            if(density && density.xPpcm && density.yPpcm){
+                const w=file._naturalWidth/density.xPpcm, h=file._naturalHeight/density.yPpcm;
+                if(valid(w,h)) return {widthCm:w,heightCm:h,source:"JPEG density metadata"};
+            }
+        }
+    } catch (error) {
+        console.warn("Metadata ukuran cetak tidak terbaca:", file.name, error);
+    }
+    return null;
+}
+
 /* =========================================================
    LOAD IMAGE
 ========================================================= */
