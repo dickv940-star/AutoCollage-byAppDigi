@@ -1086,7 +1086,11 @@ function renderTemplatePreview() {
     ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.strokeStyle="#b9c2d2"; ctx.lineWidth=1; ctx.strokeRect(.5,.5,canvas.width-1,canvas.height-1);
     t.frames.forEach((p,i)=>{
-        const x=n(p.x)*scale,y=n(p.y)*scale,w=n(p.width)*scale,h=n(p.height)*scale;
+        const baseW=n(p.width)*scale,baseH=n(p.height)*scale;
+        const rotation=((n(p.rotation,0)%360)+360)%360;
+        const quarterTurn=rotation===90||rotation===270;
+        const w=quarterTurn?baseH:baseW,h=quarterTurn?baseW:baseH;
+        const x=n(p.x)*scale+(baseW-w)/2,y=n(p.y)*scale+(baseH-h)/2;
         ctx.fillStyle=i%2?"#dfe5ff":"#e7ebf2"; ctx.fillRect(x,y,w,h);
         ctx.strokeStyle="#5966b3"; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,Math.max(0,w-1),Math.max(0,h-1));
     });
