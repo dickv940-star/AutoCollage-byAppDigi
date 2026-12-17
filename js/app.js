@@ -903,10 +903,18 @@ function renderCollage() {
 
     const drawItems = state.placements.length ? state.placements : state.frames;
     for (const item of drawItems) {
-        const x = cmToPx(item.x, dpi);
-        const y = cmToPx(item.y, dpi);
-        const w = cmToPx(item.width, dpi);
-        const h = cmToPx(item.height, dpi);
+        // Keep physical frame dimensions unchanged. Only the visual bounds
+        // swap for quarter-turn rotations, around the original frame center.
+        const baseX = cmToPx(item.x, dpi);
+        const baseY = cmToPx(item.y, dpi);
+        const baseW = cmToPx(item.width, dpi);
+        const baseH = cmToPx(item.height, dpi);
+        const rotation = ((n(item.rotation, 0) % 360) + 360) % 360;
+        const quarterTurn = rotation === 90 || rotation === 270;
+        const w = quarterTurn ? baseH : baseW;
+        const h = quarterTurn ? baseW : baseH;
+        const x = baseX + (baseW - w) / 2;
+        const y = baseY + (baseH - h) / 2;
 
         if (item.source?.image) {
             drawPhoto(ctx, item, x, y, w, h);
@@ -1368,11 +1376,17 @@ function findPlacementAtPoint(px, py) {
 
     for (let i = source.length - 1; i >= 0; i--) {
         const p = source[i];
+        const rotation = ((n(p.rotation, 0) % 360) + 360) % 360;
+        const quarterTurn = rotation === 90 || rotation === 270;
+        const visualW = quarterTurn ? n(p.height) : n(p.width);
+        const visualH = quarterTurn ? n(p.width) : n(p.height);
+        const visualX = n(p.x) + (n(p.width) - visualW) / 2;
+        const visualY = n(p.y) + (n(p.height) - visualH) / 2;
         if (
-            xCm >= p.x &&
-            xCm <= p.x + p.width &&
-            yCm >= p.y &&
-            yCm <= p.y + p.height
+            xCm >= visualX &&
+            xCm <= visualX + visualW &&
+            yCm >= visualY &&
+            yCm <= visualY + visualH
         ) {
             return p;
         }
@@ -1415,14 +1429,16 @@ function moveWorkspaceDrag(e) {
     const dyCm = (point.y - state.drag.startY) / cmToPx(1, dpi);
 
     const p = state.drag.placement;
-    p.x = Math.max(
-        0,
-        Math.min(state.canvas.widthCm - p.width, state.drag.startLeft + dxCm)
-    );
-    p.y = Math.max(
-        0,
-        Math.min(state.canvas.heightCm - p.height, state.drag.startTop + dyCm)
-    );
+    const rotation = ((n(p.rotation, 0) % 360) + 360) % 360;
+    const quarterTurn = rotation === 90 || rotation === 270;
+    const visualW = quarterTurn ? n(p.height) : n(p.width);
+    const visualH = quarterTurn ? n(p.width) : n(p.height);
+    const minX = (visualW - n(p.width)) / 2;
+    const minY = (visualH - n(p.height)) / 2;
+    const maxX = state.canvas.widthCm - (visualW + n(p.width)) / 2;
+    const maxY = state.canvas.heightCm - (visualH + n(p.height)) / 2;
+    p.x = Math.max(minX, Math.min(maxX, state.drag.startLeft + dxCm));
+    p.y = Math.max(minY, Math.min(maxY, state.drag.startTop + dyCm));
 
     // Keep the saved crop frame in sync with its generated placement.
     // Otherwise a frame can appear to move but jump back on the next render.
@@ -1465,38 +1481,22 @@ function rotateSelectedPhoto(degrees) {
     const target = state.selectedPlacement;
     if (!target) { alert("Klik foto pada canvas terlebih dahulu untuk memilihnya."); return; }
 
-    const previous=((n(target.rotation,0)%360)+360)%360;
-    const next=((previous+degrees)%360+360)%360;
-    const wasQuarterTurn=previous===90||previous===270;
-    const isQuarterTurn=next===90||next===270;
+    const next=(((n(target.rotation,0)+degrees)%360)+360)%360;
 
-    // Portrait <-> landscape: rotate the frame outline together with the photo.
-    // Keep the frame center fixed so it does not jump across the canvas.
-    if(wasQuarterTurn!==isQuarterTurn){
-        const width=n(target.width),height=n(target.height);
-        const centerX=n(target.x)+width/2;
-        const centerY=n(target.y)+height/2;
-        target.width=height;
-        target.height=width;
-        target.x=centerX-target.width/2;
-        target.y=centerY-target.height/2;
-    }
+    // Rotation is visual only: never rewrite the physical frame dimensions
+    // or its stored top-left position. renderCollage() derives the rotated
+    // landscape/portrait outline around the same center.
     target.rotation=next;
 
-    // Keep the source frame and generated placement in sync.
+    // Keep linked template frames and generated placements in sync without
+    // mutating their original geometry.
     const linkedItems=[...state.frames,...state.placements].filter(item=>
         item!==target && (
             (item._frameId && item._frameId===target._frameId) ||
             (item.source && item.source===target.source)
         )
     );
-    for(const linked of linkedItems){
-        linked.rotation=next;
-        linked.width=target.width;
-        linked.height=target.height;
-        linked.x=target.x;
-        linked.y=target.y;
-    }
+    for(const linked of linkedItems) linked.rotation=next;
 
     renderCollage();
     updateInfo();
