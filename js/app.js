@@ -866,13 +866,19 @@ function drawPhotoRaw(ctx,item,x,y,w,h){
 function drawPhoto(ctx,item,x,y,w,h){
     const rotation=((n(item.rotation,0)%360)+360)%360;
     if(!rotation){ drawPhotoRaw(ctx,item,x,y,w,h); return; }
+
     ctx.save();
-    // Clip tetap mengikuti ukuran slot; hanya isi foto yang diputar.
-    ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+    // Frame clip, position and physical dimensions remain unchanged.
+    ctx.beginPath();
+    ctx.rect(x,y,w,h);
+    ctx.clip();
+
+    // Rotate the existing image footprint around the frame center.
+    // Keep the original draw width/height: swapping them here rescales the
+    // photo on quarter-turn rotations, even though the print frame is fixed.
     ctx.translate(x+w/2,y+h/2);
     ctx.rotate(rotation*Math.PI/180);
-    const quarterTurn = rotation === 90 || rotation === 270;
-    drawPhotoRaw(ctx,item,quarterTurn ? -h/2 : -w/2,quarterTurn ? -w/2 : -h/2,quarterTurn ? h : w,quarterTurn ? w : h);
+    drawPhotoRaw(ctx,item,-w/2,-h/2,w,h);
     ctx.restore();
 }
 
